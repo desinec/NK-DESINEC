@@ -495,7 +495,7 @@ footer{background-image:linear-gradient(90deg,#ff2a36 0 33.3%,#c9dcff 33.3% 66.6
 var CLUB={
  team:"Desinec", /* dio imena po kojem se prepoznaje naš klub (doma/gosti) */
  /* Google tablica: zalijepite poveznice (File > Share > Publish to web > CSV) za svaki list. Ako je prazno, koriste se podaci ispod. */
- sheets:{news:"https://docs.google.com/spreadsheets/d/e/2PACX-1vSdq1rmtCH8h_kYzMmtF59cu2ui3dj8Q9CnCYGE6CabMjKnPT_b_ly75Kic52IcaElzeOP-QArDmTc5/pub?gid=37361709&single=true&output=csv",trainings:"https://docs.google.com/spreadsheets/d/e/2PACX-1vSdq1rmtCH8h_kYzMmtF59cu2ui3dj8Q9CnCYGE6CabMjKnPT_b_ly75Kic52IcaElzeOP-QArDmTc5/pub?gid=1277916821&single=true&output=csv",matches:"https://docs.google.com/spreadsheets/d/e/2PACX-1vSdq1rmtCH8h_kYzMmtF59cu2ui3dj8Q9CnCYGE6CabMjKnPT_b_ly75Kic52IcaElzeOP-QArDmTc5/pub?gid=500000002&single=true&output=csv",standings:"",gallery:""},
+ sheets:{news:"https://docs.google.com/spreadsheets/d/e/2PACX-1vSdq1rmtCH8h_kYzMmtF59cu2ui3dj8Q9CnCYGE6CabMjKnPT_b_ly75Kic52IcaElzeOP-QArDmTc5/pub?gid=37361709&single=true&output=csv",trainings:"https://docs.google.com/spreadsheets/d/e/2PACX-1vSdq1rmtCH8h_kYzMmtF59cu2ui3dj8Q9CnCYGE6CabMjKnPT_b_ly75Kic52IcaElzeOP-QArDmTc5/pub?gid=1277916821&single=true&output=csv",matches:"https://docs.google.com/spreadsheets/d/e/2PACX-1vSdq1rmtCH8h_kYzMmtF59cu2ui3dj8Q9CnCYGE6CabMjKnPT_b_ly75Kic52IcaElzeOP-QArDmTc5/pub?gid=500000002&single=true&output=csv",standings:"",gallery:"https://docs.google.com/spreadsheets/d/e/2PACX-1vSdq1rmtCH8h_kYzMmtF59cu2ui3dj8Q9CnCYGE6CabMjKnPT_b_ly75Kic52IcaElzeOP-QArDmTc5/pub?gid=500000003&single=true&output=csv"},
  ages:["Seniori","Juniori (U-19)","Kadeti (U-17)","Stariji pioniri (U-15)","Mlađi pioniri (U-13)","Limači (U-11)","Početnici (U-9)"],
  news:[],
  /* redak: [kolo, datum, sat, domaćin, gost, rezultat, bb(true = bez borbe)] */
@@ -718,11 +718,15 @@ function normDate(s){s=String(s||"").trim();var m=s.match(/^(\d{4})-(\d{1,2})-(\
  m=s.match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/);return m?m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0"):s}
 function normTime(s){var m=String(s||"").trim().match(/^(\d{1,2}):(\d{2})/);return m?m[1].padStart(2,"0")+":"+m[2]:String(s||"").trim()}
 function httpsOnly(u){u=String(u||"").trim();return /^https:\/\//i.test(u)?u:""}
+/* Google Drive: obična poveznica za dijeljenje pretvara se u sliku koja se može prikazati */
+function driveId(u){var m=String(u||"").match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([\w-]{20,})/);return m?m[1]:""}
+function driveImg(u,w){var id=driveId(u);return id?"https://drive.google.com/thumbnail?id="+id+"&sz=w"+w:u}
+function driveThumb(u){var id=driveId(u);return id?"https://drive.google.com/thumbnail?id="+id+"&sz=w500":""}
 function loadSheets(){var S=CLUB.sheets||{};
  function go(key,map,done){if(!S[key]||typeof fetch!=="function")return;
   fetch(S[key],{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error(r.status);return r.text()})
   .then(function(t){CLUB[key]=toObjs(parseCSV(t)).map(map).filter(Boolean);done()}).catch(function(){})}
- go('gallery',function(r){var u=httpsOnly(r.poveznica||r.link);return u?{type:/^(video|film)/i.test(r.vrsta||'')?'video':'foto',src:u,thumb:httpsOnly(r['mala slika']),title:r.naslov||'',date:normDate(r.datum),event:r.dogadaj||''}:null},renderGallery);
+ go('gallery',function(r){var u=httpsOnly(r.poveznica||r.link);return u?{type:/^(video|film)/i.test(r.vrsta||'')?'video':'foto',src:/^(video|film)/i.test(r.vrsta||'')?u:driveImg(u,1600),thumb:httpsOnly(r['mala slika'])||(/^(video|film)/i.test(r.vrsta||'')?'':driveThumb(u)),title:r.naslov||'',date:normDate(r.datum),event:r.dogadaj||''}:null},renderGallery);
  go("standings",function(r){return r.klub?{age:r.uzrast,comp:r.natjecanje,pos:r.mjesto,club:r.klub,p:r.utakmice,w:r.pobjede,d:r.nerijeseno,l:r.porazi,goals:r.golovi,pts:r.bodovi}:null},renderStandings);
  go("news",function(r){return (r.naslov&&(r.objavi===undefined||/^(da|true|1|x|objavi)$/i.test(String(r.objavi).trim())))?{title:r.naslov,date:normDate(r.datum),body:r.tekst||"",at:publishAt(r["vrijeme objave"]||r.vrijeme)}:null},function(){renderNews();renderHome();armNews()});
  go("trainings",function(r){return (r.skupina&&!/^(ne|false|0)$/i.test(String(r.prikazi||"").trim()))?{grp:r.skupina,day:r.dan||"",time:r.vrijeme||"",place:r.mjesto||""}:null},renderTrainings);
